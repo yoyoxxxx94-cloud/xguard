@@ -379,7 +379,18 @@ jobs:
           G=android/app/build.gradle
           sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.${GITHUB_RUN_NUMBER}\"/" $G
 
-      - run: npx cap sync android
+      - run: npx cap sync android # ---- إصلاح الكاميرا والزر
+      - name: Fix notch and button position
+        run: |
+          sed -i 's/bottom:76px/bottom:calc(100px + env(safe-area-inset-bottom))/' native/xguard.js
+          python3 - <<'PY'
+          p='native/MainActivity.java'
+          s=open(p,encoding='utf-8').read()
+          s=s.replace('import android.webkit.WebView;','import android.webkit.WebView;\nimport android.view.View;\nimport androidx.core.graphics.Insets;\nimport androidx.core.view.ViewCompat;\nimport androidx.core.view.WindowInsetsCompat;')
+          s=s.replace('super.onCreate(savedInstanceState);\n','super.onCreate(savedInstanceState);\n        final View root = findViewById(android.R.id.content);\n        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {\n            Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());\n            v.setBackgroundColor(0xFF000000);\n            v.setPadding(b.left, b.top, b.right, b.bottom);\n            return WindowInsetsCompat.CONSUMED;\n        });\n',1)
+          open(p,'w',encoding='utf-8').write(s)
+          PY
+          cp native/xguard.js android/app/src/main/assets/xguard.js; cp native/MainActivity.java android/app/src/main/java/com/yahya/xguard/MainActivity.java
       - name: Build
         working-directory: android
         run: ./gradlew assembleDebug
