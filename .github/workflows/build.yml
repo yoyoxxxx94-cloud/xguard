@@ -366,4 +366,29 @@ jobs:
 
       - run: npm install --legacy-peer-deps
       - run: npx cap add android
+      
+# ---- تكملة
+      - name: Inject the guard script into the app
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp native/xguard.js android/app/src/main/assets/xguard.js
+          cp native/MainActivity.java android/app/src/main/java/com/yahya/xguard/MainActivity.java
 
+      - name: Version number goes up every build
+        run: |
+          G=android/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.${GITHUB_RUN_NUMBER}\"/" $G
+
+      - run: npx cap sync android
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk xguard.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: حارس X 1.${{ github.run_number }}
+          files: xguard.apk
